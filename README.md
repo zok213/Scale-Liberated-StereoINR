@@ -150,6 +150,7 @@ Because Meta Quest 3S lacks hardware eye-tracking cameras, the foveal tile is fi
 ## Training Objective & Optimization
 
 The unified multi-task objective (`src/edge_stereoinr/phase2_edge_inr/backbones/stereoinr_scale_liberated.py` -> `MultiTaskLossSuite`) balances photometric accuracy, binocular geometric coherence, high-frequency sharpness, and teacher distillation:
+
 $$\mathcal{L}_{\mathrm{total}} = \mathcal{L}_{\mathrm{Charb}} + \lambda_{\mathrm{warp}}\,\mathcal{L}_{\mathrm{warp}} + \lambda_{\mathrm{FFT}}\,\mathcal{L}_{\mathrm{FFT}} + \lambda_{\mathrm{KD}}\,\mathcal{L}_{\mathrm{KD}}$$
 with default configuration weights in code:
 - $\mathcal{L}_{\mathrm{Charb}}$: Charbonnier loss ($\epsilon = 10^{-3}$) robust to passthrough sensor noise.
