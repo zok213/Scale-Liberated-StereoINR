@@ -115,26 +115,15 @@ The figure below compares the official StereoINR pipeline with the proposed **Sc
 
 
 | Stage | Official StereoINR (43.79M) | Scale-Liberated StereoINR (4.47M) |
-
 | :--- | :--- | :--- |
-
 | **Input** | LR stereo pair $(\mathbf{I}_L, \mathbf{I}_R)$, $6 \times H_{\mathrm{lr}} \times W_{\mathrm{lr}}$ | Rectified LR stereo pair ($y_L = y_R$), per-eye $3 \times H_{\mathrm{lr}} \times W_{\mathrm{lr}}$ |
-
 | **Feature Embedding** | $\mathrm{Conv}_{3\times3}$ ($6 \to 180$, split per view) | $\mathrm{Conv}_{3\times3}$ ($3 \to 144$) + $\mathrm{DyT}$ |
-
 | **Backbone** | 72-layer HAT Transformer (41.23M) | 8× `RepDyTResidualBlock` (dense 3×3+1×1+Dirac, `res_scale=0.2`) |
-
 | **Stereo Fusion** | DGASU 2D Deformable Cross-Attention (`grid_sample`, $\mathcal{O}((HW)^2)$) | **EPA-1D** (8× 1D scanline attention, 4 heads $d_h=36$, $\mathcal{O}(H W^2 d_h)$ full scanline) |
-
 | **Disparity & Decoder** | Continuous coordinate MLP + bilinear | Disparity estimator (`disp_net`: 288→64→1 Tanh) + Fourier continuous MLP ($308 \to 256 \to 256 \to 3$) |
-
 | **Memory Access** | Scattered 2D (DRAM thrashing) | **Contiguous 1D scanline bursts** |
-
 | **Qualcomm Hexagon NPU** | Compilation rejected (`GridSample`) | **1,495 / 1,495 ops native NPU (0% CPU fallback)** |
-
 | **Parameters (train/deploy)** | 43,791,595 | 4,799,956 / 4,468,180 |
-
-
 ### Core Formulations
 
 
@@ -295,20 +284,12 @@ All standard evaluation benchmarks are kept in `datasets/StereoSR/test/` (lazy-l
 
 
 | Dataset | Split | Pairs | Resolution | Role in Evaluation |
-
 | :--- | :--- | :---: | :---: | :--- |
-
 | **Middlebury** | Test | 5 | 680×440 | Controlled lab scenes with extreme micro-textures (cloth, metal, pipes) |
-
 | **KITTI 2012** | Test | 20 | 1242×375 | Autonomous driving stereo with wide baseline |
-
 | **KITTI 2015** | Test | 20 | 1242×375 | Urban traffic with challenging occlusions and reflections |
-
 | **Flickr1024** | Test | 112 | 1024×512 | Diverse in-the-wild urban/natural stereo pairs |
-
 | **Quest 3S 8-Phase Trajectory** | Train: P1–P4, P6<br/>Test: P5, P7, P8 | 8 phases | 854×480 (HR)<br/>213×120 (LR ×4) | Closed-loop real passthrough trajectory (lab → atrium → exit → outdoor → return) |
-
-
 See [`datasets/README.md`](datasets/README.md) for directory layout and annotation formats.
 
 
@@ -322,32 +303,18 @@ See [`datasets/README.md`](datasets/README.md) for directory layout and annotati
 
 
 | Metric | StereoINR Teacher (43.8M) | Scale-Liberated StereoINR (4.47M) | Improvement |
-
 | :--- | :---: | :---: | :---: |
-
 | **Parameters** | 43,791,595 | **4,468,180** | **9.8× smaller** |
-
 | **INT8 Model Size** | 41.8 MB | **4.26 MB** | **9.8× smaller** |
-
 | **Inference Latency (Dual T4)** | 7,500.00 ms (0.13 FPS) | **130.65 ms (7.65 FPS)** | **57.4× faster** |
-
 | **Peak VRAM (Dual T4)** | 1,840 MB | **426 MB** | **4.3× lower** |
-
 | **Memory Access Pattern** | Scattered 2D (`grid_sample`) | **Contiguous 1D (EPA-1D)** | Eliminates DRAM thrashing |
-
 | **Qualcomm NPU Compilation** | Rejected (`GridSample`) | **100% native NPU (1,495/1,495 ops)** | **0% CPU fallback** |
-
 | **NPU Full-Frame FP32 Latency** | — | 513.89 ms | Reference profile |
-
 | **NPU Full-Frame INT8 Latency** | — | 358.64 ms | **30.2% faster than FP32** |
-
 | **NPU Foveated Patch (`256×256`)** | — | **4.20 ms** | **Fits 11.11 ms 90 Hz budget** |
-
 | **Glass-to-Glass Latency** | >7,500 ms | **6.16 ms (162.3 FPS)** | **Meets 90 Hz VR budget** |
-
 | **Peak NPU Memory** | 1,840 MB | **77.29 MB** | **<1% of 8 GB RAM** |
-
-
 ![Hardware Latency Budget](docs/assets/hardware_latency_budget.png)
 
 ![Qualcomm NPU Profiling](docs/assets/qualcomm_npu_profiling.png)
@@ -357,42 +324,23 @@ See [`datasets/README.md`](datasets/README.md) for directory layout and annotati
 
 
 | Scene | Bicubic | StereoINR Teacher (43.8M) | Ours (4.47M) | $\Delta$ Ours vs. Bicubic |
-
 | :--- | :---: | :---: | :---: | :---: |
-
 | P1 Lab VR-UI Anchor | 22.30 / 0.7941 | 26.13 / 0.9225 | **23.18 / 0.8324** | **+0.89 dB** |
-
 | P2 Lab Desk Walk | 25.46 / 0.8255 | 27.52 / 0.8976 | **25.95 / 0.8490** | **+0.49 dB** |
-
 | P3 Penrose Atrium | 22.76 / 0.8129 | 26.81 / 0.9130 | **23.77 / 0.8447** | **+1.01 dB** |
-
 | P4 Main Gate Exit | 28.43 / 0.8640 | 29.23 / 0.9034 | 28.39 / 0.8627 | −0.04 dB |
-
 | P5 Campus Brickwalk (Test) | 22.67 / 0.7528 | 24.11 / 0.8373 | **22.83 / 0.7647** | **+0.16 dB** |
-
 | P6 Patio Return | 25.31 / 0.8244 | 28.66 / 0.9136 | **25.53 / 0.8328** | **+0.23 dB** |
-
 | P7 Portal Awards Plaque (Test) | 31.20 / 0.9066 | 38.39 / 0.9841 | **32.60 / 0.9317** | **+1.41 dB** |
-
 | P8 Return Lab Desk (Test) | 24.43 / 0.8609 | 31.73 / 0.9560 | **26.86 / 0.9027** | **+2.44 dB** |
-
 | Middlebury `cloth2` | 31.45 / 0.8952 | 33.48 / 0.9359 | 31.30 / 0.8886 | −0.15 dB |
-
 | Middlebury `motorcycle` | 22.36 / 0.7625 | 25.74 / 0.8876 | **22.71 / 0.7753** | **+0.35 dB** |
-
 | Middlebury `pipes` | 21.84 / 0.7365 | 24.51 / 0.8371 | **22.24 / 0.7475** | **+0.40 dB** |
-
 | Flickr1024 `0001` | 19.02 / 0.5821 | 22.04 / 0.8187 | **19.31 / 0.6075** | **+0.28 dB** |
-
 | Flickr1024 `0015` | 17.67 / 0.5979 | 20.22 / 0.7633 | **18.05 / 0.6255** | **+0.38 dB** |
-
 | KITTI 2012 `000000` | 21.58 / 0.7724 | 23.24 / 0.8567 | **21.90 / 0.7842** | **+0.32 dB** |
-
 | KITTI 2015 `000000` | 26.31 / 0.7892 | 27.96 / 0.8742 | **26.49 / 0.7930** | **+0.18 dB** |
-
 | **Mean (15 Scenes)** | **24.19 / 0.7851** | **27.32 / 0.8867** | **24.74 / 0.8028** | **+0.56 dB** |
-
-
 > **Candid finding:** Our 4.47M student model beats Bicubic on 13 of 15 scenes (+0.56 dB mean PSNR, +0.0177 SSIM) but remains **−2.58 dB below the 43.8M StereoINR teacher**, reflecting the 10× parameter gap and the short 86.9 s optimization schedule. On two high-micro-texture crops (P4 and Middlebury `cloth2`) it sits marginally below Bicubic.
 
 
@@ -406,18 +354,11 @@ Stereo disparity consistency is quantified by horizontal parallax error after di
 
 
 | Dataset | Bicubic (Y-PSNR / Stereo MAE) | StereoINR Teacher (Y-PSNR / Stereo MAE) | Ours EPA-1D (Y-PSNR / Stereo MAE) | Stereo MAE vs. Teacher | vs. Bicubic |
-
 | :--- | :---: | :---: | :---: | :---: | :---: |
-
 | **Middlebury** | 26.62 / 0.1326 | 29.59 / 0.1414 | 26.87 / **0.1290** | **−8.8%** | **−2.7%** |
-
 | **KITTI 2012** | 26.16 / 0.0492 | 28.73 / 0.0558 | 26.47 / **0.0478** | **−14.3%** | **−2.8%** |
-
 | **KITTI 2015** | 24.96 / 0.0522 | 27.44 / 0.0597 | 25.15 / **0.0502** | **−15.9%** | **−3.8%** |
-
 | **Flickr1024** | 23.66 / 0.1360 | 25.41 / 0.1476 | 23.79 / **0.1348** | **−8.7%** | **−0.9%** |
-
-
 Across all four international benchmarks, **EPA-1D achieves the lowest stereo disparity MAE** (−8.7% to −15.9% relative to the teacher), because constraining cross-view attention to 1D horizontal scanlines preserves geometric phase coherence and suppresses retinal rivalry.
 
 
@@ -425,20 +366,12 @@ Across all four international benchmarks, **EPA-1D achieves the lowest stereo di
 
 
 | Dataset | Pairs | Bicubic Y-PSNR | DyT-Edge-INR Soup | Gain | Win Rate |
-
 | :--- | :---: | :---: | :---: | :---: | :---: |
-
 | Middlebury (full split) | 5 | 28.06 dB | **28.67 dB** | +0.61 dB | 100.0% (5/5) |
-
 | KITTI 2012 (full split) | 20 | 26.65 dB | **27.22 dB** | +0.57 dB | 100.0% (20/20) |
-
 | KITTI 2015 (full split) | 20 | 27.11 dB | **27.77 dB** | +0.66 dB | 100.0% (20/20) |
-
 | Flickr1024 (full split) | 112 | 23.36 dB | **23.63 dB** | +0.27 dB | 98.2% (110/112) |
-
 | **Weighted Average** | **157** | **24.41 dB** | **24.78 dB** | **+0.37 dB** | **98.7% (155/157)** |
-
-
 ### 5. Quality–Latency Pareto Trade-off & Correlation Analysis
 
 ![Quality-Latency Pareto and Correlation Matrix](docs/assets/quality_latency_pareto_and_correlation.png)
