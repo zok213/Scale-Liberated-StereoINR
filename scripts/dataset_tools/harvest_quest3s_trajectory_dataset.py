@@ -32,7 +32,7 @@ from scripts.dataset_tools.harvest_quest3s_user_dataset import DepthGuidedStereo
 
 
 def run_trajectory_harvest(
-    video_path: str = r"C:\Users\Admin\Downloads\WhatsApp Video 2026-11-11 at 15.49.47.mp4",
+    video_path: str = r"C:\Users\<user>\Downloads\WhatsApp Video 2026-11-11 at 15.49.47.mp4",
     output_dir: str = "datasets/Quest3S_UserStereo_Harvested",
     burst_len: int = 5
 ):

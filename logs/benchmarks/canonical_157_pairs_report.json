@@ -1,7 +1,7 @@
 {
   "meta": {
     "timestamp": "2026-11-05 16:44:41",
-    "checkpoint": "D:\\Gitrepo\\Active Stereo RL\\weights\\kaggle_dual_t4\\dyt_continuous_inr_quest3s_soup_best.pth",
+    "checkpoint": "weights\\kaggle_dual_t4\\dyt_continuous_inr_quest3s_soup_best.pth",
     "device": "cuda",
     "total_pairs": 157,
     "total_time_sec": 527.6474072999554,

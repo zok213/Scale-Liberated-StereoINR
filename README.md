@@ -63,6 +63,9 @@ In calibrated rectified stereo cameras, corresponding points lie strictly on the
 ## Architecture & Methodology
 
 ### Side-by-Side Architecture Comparison
+
+The figure below compares the official StereoINR pipeline with the proposed **Scale-Liberated StereoINR**. The left branch retains unconstrained 2D deformable sampling and a 41.23M-parameter HAT backbone, causing scattered DRAM reads and NPU compilation rejection. The right branch replaces 2D sampling with 1D EPA-1D scanline attention, uses a compact 4-block ConvNeXt–DyT backbone, and decodes via a continuous Fourier H-LTE decoder.
+
 ![Architecture Comparison: Official StereoINR vs. Scale-Liberated StereoINR](docs/assets/architecture_pipeline_dual_comparison.png)
 
 | Stage | Official StereoINR (43.79M) | Scale-Liberated StereoINR (4.47M) |
@@ -91,6 +94,9 @@ $$W_{\mathrm{fused}} = W_{3\times3} + \mathrm{pad}_{3\times3}(W_{1\times1}) + W_
 At deployment (`switch_to_deploy()`), the branches fuse algebraically into a single `3×3` convolution with zero inference overhead and exact functional parity. Dirac warm-start subtracts the identity kernel from pretrained weights so initial outputs are bitwise invariant.
 
 ### Memory Access Mechanisms
+
+The figure below contrasts the scattered 2D sampling pattern of StereoINR with the contiguous 1D burst reads of EPA-1D. On the left, unconstrained `grid_sample` calls scatter memory reads across both spatial axes, breaking L1/L2 cache lines and saturating DRAM bandwidth. On the right, EPA-1D restricts attention to horizontal scanlines, enabling coalesced 1D burst reads that maximize LPDDR5 bandwidth and Qualcomm Hexagon HVX vector throughput.
+
 ![Memory Access Comparison: 2D Scattered vs 1D Contiguous](docs/assets/memory_access_epipolar_mechanism.png)
 
 ---

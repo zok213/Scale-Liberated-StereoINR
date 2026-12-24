@@ -235,5 +235,5 @@ def harvest_dataset(
 
 
 if __name__ == "__main__":
-    vpath = r"C:\Users\Admin\Downloads\WhatsApp Video 2026-11-11 at 15.49.47.mp4"
+    vpath = r"C:\Users\<user>\Downloads\WhatsApp Video 2026-11-11 at 15.49.47.mp4"
     harvest_dataset(vpath)
