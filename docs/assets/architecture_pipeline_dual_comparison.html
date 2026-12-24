@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Architecture Comparison · Scale-Liberated StereoINR</title>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f4f7fb;
+      --color-paper-2: #e8eef5;
+      --color-ink:     #1a2744;
+      --color-muted:   #3d4f72;
+      --color-soft:    #4a6285;
+      --color-rule:    rgba(26,39,68,0.12);
+      --color-accent:  #1b4f9c;
+      --color-accent-tint: rgba(27,79,156,0.08);
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1280px; width: 100%; min-width: 0; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-sans);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2.2rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 0.6rem;
+    }
+    .subtitle {
+      font-size: 0.95rem;
+      line-height: 1.55;
+      color: var(--color-muted);
+      max-width: 78ch;
+      margin-bottom: 1.5rem;
+    }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { width: 100%; min-width: 1280px; display: block; }
+    .footer {
+      margin-top: 1.25rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--color-rule);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: var(--color-soft);
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 700px) { body { padding: 2rem 1rem; } }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+</style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · Blueprint preset</p>
+    <h1>Architecture comparison: Official StereoINR vs. Scale-Liberated StereoINR</h1>
+    <p class="subtitle">Replacing the 72-block HAT backbone and unconstrained 2D deformable sampling with 8 alternating RepDyT residual blocks and 1D epipolar scanline attention cuts deploy parameters by 9.8× (43.79M → 4.47M) and dual-T4 latency by 57.4×, while enabling 100% native Hexagon NPU compilation.</p>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-comparison-title architecture-comparison-desc">
+        <title id="architecture-comparison-title">Architecture comparison of Official StereoINR and Scale-Liberated StereoINR</title>
+        <desc id="architecture-comparison-desc">Two side-by-side four-stage vertical pipelines comparing the 43.79M-parameter Official StereoINR using a HAT backbone and 2D deformable cross-attention with the 4.47M-parameter Scale-Liberated StereoINR using 8 RepDyT residual blocks, 1D epipolar scanline attention, and a disparity plus Fourier INR decoder.</desc>
+
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#3d4f72"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#1b4f9c"/>
+          </marker>
+        </defs>
+
+        <rect width="1280" height="720" fill="#f4f7fb"/>
+
+        <!-- Zones -->
+        <rect x="40" y="40" width="560" height="480" rx="8" fill="rgba(26,39,68,0.02)" stroke="rgba(26,39,68,0.10)" stroke-width="0.8"/>
+        <rect x="680" y="40" width="560" height="480" rx="8" fill="rgba(26,39,68,0.02)" stroke="rgba(26,39,68,0.10)" stroke-width="0.8"/>
+        <line x1="640" y1="64" x2="640" y2="512" stroke="rgba(26,39,68,0.12)" stroke-width="0.8"/>
+
+        <!-- Zone labels -->
+        <rect x="52" y="48" width="272" height="12" rx="2" fill="#f4f7fb"/>
+        <text x="188" y="57" fill="#4a6285" font-size="8" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">OFFICIAL STEREOINR · 43.79M · 7,500 MS</text>
+        <rect x="692" y="48" width="280" height="12" rx="2" fill="#f4f7fb"/>
+        <text x="832" y="57" fill="#4a6285" font-size="8" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">PROPOSED · 4.47M DEPLOY · 130.65 MS</text>
+        <!-- Connectors (top to bottom) -->        <line x1="320" y1="156" x2="320" y2="188" stroke="#3d4f72" stroke-width="1.2" marker-end="url(#arrow)"/>        <line x1="320" y1="260" x2="320" y2="292" stroke="#3d4f72" stroke-width="1.2" marker-end="url(#arrow)"/>        <line x1="320" y1="364" x2="320" y2="396" stroke="#3d4f72" stroke-width="1.2" marker-end="url(#arrow)"/>        <line x1="960" y1="156" x2="960" y2="188" stroke="#3d4f72" stroke-width="1.2" marker-end="url(#arrow)"/>        <line x1="960" y1="260" x2="960" y2="292" stroke="#3d4f72" stroke-width="1.2" marker-end="url(#arrow)"/>        <line x1="960" y1="364" x2="960" y2="396" stroke="#3d4f72" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+        <!-- Node: Stereo LR Input Pair -->
+        <rect x="140" y="84" width="360" height="72" rx="6" fill="#f4f7fb"/>
+        <rect x="140" y="84" width="360" height="72" rx="6" fill="rgba(61,79,114,0.10)" stroke="#4a6285" stroke-width="1.0"/>
+        <rect x="148" y="90" width="28" height="12" rx="2" fill="transparent" stroke="rgba(74,98,133,0.45)" stroke-width="0.8"/>
+        <text x="162" y="99" fill="#4a6285" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">IN</text>
+        <text x="320" y="122" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Stereo LR Input Pair</text>
+        <text x="320" y="140" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Stacked (I_L, I_R) · 6 × H_lr × W_lr</text>
+        <!-- Node: HAT Transformer Backbone -->
+        <rect x="140" y="188" width="360" height="72" rx="6" fill="#f4f7fb"/>
+        <rect x="140" y="188" width="360" height="72" rx="6" fill="#ffffff" stroke="#1a2744" stroke-width="1.0"/>
+        <rect x="148" y="194" width="32" height="12" rx="2" fill="transparent" stroke="rgba(26,39,68,0.35)" stroke-width="0.8"/>
+        <text x="164" y="203" fill="#1a2744" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">HAT</text>
+        <text x="320" y="226" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">HAT Transformer Backbone</text>
+        <text x="320" y="244" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Conv 6→180 · 12× RHAG (6 HAB) · 41.23M</text>
+        <!-- Node: 2D Deformable Cross-Attention -->
+        <rect x="140" y="292" width="360" height="72" rx="6" fill="#f4f7fb"/>
+        <rect x="140" y="292" width="360" height="72" rx="6" fill="#ffffff" stroke="#1a2744" stroke-width="1.0"/>
+        <rect x="148" y="298" width="40" height="12" rx="2" fill="transparent" stroke="rgba(26,39,68,0.35)" stroke-width="0.8"/>
+        <text x="168" y="307" fill="#1a2744" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DGASU</text>
+        <text x="320" y="330" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">2D Deformable Cross-Attention</text>
+        <text x="320" y="348" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Free (x, y) grid_sample · 4 pts/head · NPU reject</text>
+        <!-- Node: Coordinate INR Decoder -->
+        <rect x="140" y="396" width="360" height="72" rx="6" fill="#f4f7fb"/>
+        <rect x="140" y="396" width="360" height="72" rx="6" fill="#ffffff" stroke="#1a2744" stroke-width="1.0"/>
+        <rect x="148" y="402" width="32" height="12" rx="2" fill="transparent" stroke="rgba(26,39,68,0.35)" stroke-width="0.8"/>
+        <text x="164" y="411" fill="#1a2744" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DEC</text>
+        <text x="320" y="434" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Coordinate INR Decoder</text>
+        <text x="320" y="452" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Implicit MLP + bilinear resample · scale ×1→×30</text>
+        <!-- Node: Rectified LR Stereo Pair -->
+        <rect x="780" y="84" width="360" height="72" rx="6" fill="#f4f7fb"/>
+        <rect x="780" y="84" width="360" height="72" rx="6" fill="rgba(61,79,114,0.10)" stroke="#4a6285" stroke-width="1.0"/>
+        <rect x="788" y="90" width="28" height="12" rx="2" fill="transparent" stroke="rgba(74,98,133,0.45)" stroke-width="0.8"/>
+        <text x="802" y="99" fill="#4a6285" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">IN</text>
+        <text x="960" y="122" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Rectified LR Stereo Pair</text>
+        <text x="960" y="140" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Per-eye stream · y_L = y_R · 3 × H_lr × W_lr</text>
+        <!-- Node: Conv + 8× RepDyT Blocks -->
+        <rect x="780" y="188" width="360" height="72" rx="6" fill="#f4f7fb"/>
+        <rect x="780" y="188" width="360" height="72" rx="6" fill="#ffffff" stroke="#1a2744" stroke-width="1.0"/>
+        <rect x="788" y="194" width="32" height="12" rx="2" fill="transparent" stroke="rgba(26,39,68,0.35)" stroke-width="0.8"/>
+        <text x="804" y="203" fill="#1a2744" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">ENC</text>
+        <text x="960" y="226" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Conv + 8× RepDyT Blocks</text>
+        <text x="960" y="244" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Conv 3→144 + DyT · dense 3×3+1×1+Dirac · res=0.2</text>
+        <!-- Node: 1D Epipolar Scanline Attention -->
+        <rect x="780" y="292" width="360" height="72" rx="6" fill="#f4f7fb"/>
+        <rect x="780" y="292" width="360" height="72" rx="6" fill="rgba(27,79,156,0.08)" stroke="#1b4f9c" stroke-width="1.2"/>
+        <rect x="788" y="298" width="48" height="12" rx="2" fill="rgba(27,79,156,0.08)" stroke="rgba(27,79,156,0.45)" stroke-width="0.8"/>
+        <text x="812" y="307" fill="#1b4f9c" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">EPA-1D</text>
+        <text x="960" y="330" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">1D Epipolar Scanline Attention</text>
+        <text x="960" y="348" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">8× scanline blocks · 4 heads (d_h=36) · y_L = y_R</text>
+        <!-- Node: Disparity + Fourier INR MLP -->
+        <rect x="780" y="396" width="360" height="72" rx="6" fill="#f4f7fb"/>
+        <rect x="780" y="396" width="360" height="72" rx="6" fill="#ffffff" stroke="#1a2744" stroke-width="1.0"/>
+        <rect x="788" y="402" width="32" height="12" rx="2" fill="transparent" stroke="rgba(26,39,68,0.35)" stroke-width="0.8"/>
+        <text x="804" y="411" fill="#1a2744" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DEC</text>
+        <text x="960" y="434" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Disparity + Fourier INR MLP</text>
+        <text x="960" y="452" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">disp_net (288→64→1) · Fourier k=0..3 · 308→256→3</text>
+        <!-- Legend strip -->
+        <line x1="40" y1="572" x2="1240" y2="572" stroke="rgba(26,39,68,0.12)" stroke-width="0.8"/>
+        <text x="40" y="596" fill="#3d4f72" font-size="8" font-weight="500" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND</text>
+
+        <rect x="40" y="608" width="16" height="12" rx="2" fill="rgba(61,79,114,0.10)" stroke="#4a6285" stroke-width="1"/>
+        <text x="64" y="619" fill="#3d4f72" font-size="11" font-family="'Geist', system-ui, sans-serif">Stereo input</text>
+
+        <rect x="180" y="608" width="16" height="12" rx="2" fill="#ffffff" stroke="#1a2744" stroke-width="1"/>
+        <text x="204" y="619" fill="#3d4f72" font-size="11" font-family="'Geist', system-ui, sans-serif">Backbone / fusion / decoder module</text>
+
+        <rect x="470" y="608" width="16" height="12" rx="2" fill="rgba(27,79,156,0.08)" stroke="#1b4f9c" stroke-width="1"/>
+        <text x="494" y="619" fill="#3d4f72" font-size="11" font-family="'Geist', system-ui, sans-serif">Focal contribution (EPA-1D scanline attention)</text>
+
+        <text x="40" y="660" fill="#4a6285" font-size="9" font-family="'Geist Mono', monospace">Verified deploy params: 4,468,180 vs. 43,791,595 (9.80× smaller) · Dual T4 latency: 130.65 ms vs. 7,500.00 ms (57.4× faster).</text>
+        <text x="1240" y="660" fill="#4a6285" font-size="9" font-family="'Geist Mono', monospace" text-anchor="end">Blueprint preset · Geist / Geist Mono</text>
+
+      </svg>
+    </div>
+    <div class="footer">
+      <span>Source: src/edge_stereoinr/phase2_edge_inr/backbones/stereoinr_scale_liberated.py · weights/checkpoints/stereoinr_scale_liberated_improved.pth</span>
+      <span>Blueprint preset · Blueprint skin</span>
+    </div>
+  </div>
+</body>
+</html>

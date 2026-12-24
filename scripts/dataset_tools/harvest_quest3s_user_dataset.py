@@ -235,5 +235,5 @@ def harvest_dataset(
 
 
 if __name__ == "__main__":
-    vpath = r"C:\Users\<user>\Downloads\WhatsApp Video 2026-11-11 at 15.49.47.mp4"
+    vpath = os.environ.get("QUEST3S_INPUT_VIDEO", "input/quest3s_capture.mp4")
     harvest_dataset(vpath)

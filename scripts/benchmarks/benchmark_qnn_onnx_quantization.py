@@ -14,7 +14,7 @@ import onnxruntime as ort
 from onnxruntime.quantization import quantize_dynamic, QuantType
 from PIL import Image
 
-ROOT_DIR = r"d:\Gitrepo\Active Stereo RL"
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 sys.path.insert(0, ROOT_DIR)
 
 def run_qnn_quantization_benchmark():

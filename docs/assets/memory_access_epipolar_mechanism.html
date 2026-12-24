@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memory Access Mechanisms · Scale-Liberated StereoINR</title>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f4f7fb;
+      --color-paper-2: #e8eef5;
+      --color-ink:     #1a2744;
+      --color-muted:   #3d4f72;
+      --color-soft:    #4a6285;
+      --color-rule:    rgba(26,39,68,0.12);
+      --color-accent:  #1b4f9c;
+      --color-accent-tint: rgba(27,79,156,0.08);
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1280px; width: 100%; min-width: 0; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-sans);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2.2rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 0.6rem;
+    }
+    .subtitle {
+      font-size: 0.95rem;
+      line-height: 1.55;
+      color: var(--color-muted);
+      max-width: 78ch;
+      margin-bottom: 1.5rem;
+    }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { width: 100%; min-width: 1280px; display: block; }
+    .footer {
+      margin-top: 1.25rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--color-rule);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: var(--color-soft);
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 700px) { body { padding: 2rem 1rem; } }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+</style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Memory access · Blueprint preset</p>
+    <h1>Memory access mechanisms: 2D scattered sampling vs. 1D epipolar scanline gather</h1>
+    <p class="subtitle">Exploiting rectified stereo geometry (y<sub>L</sub> = y<sub>R</sub>) replaces scattered 2D grid_sample reads with row-contiguous 1D gathers, eliminating DRAM cache-line splits and native NPU operator rejections.</p>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="memory-access-title memory-access-desc">
+        <title id="memory-access-title">Memory access comparison: 2D scattered grid_sample vs 1D scanline gather</title>
+        <desc id="memory-access-desc">Two side-by-side 5 by 5 feature-grid schematics and hardware pipelines comparing unconstrained 2D scattered sampling, which crosses rows and causes DRAM misses and NPU rejection, against row-restricted 1D epipolar scanline gathering that reads contiguous memory and compiles natively on Hexagon NPU.</desc>
+
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#3d4f72"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#1b4f9c"/>
+          </marker>
+        </defs>
+
+        <rect width="1280" height="720" fill="#f4f7fb"/>
+
+        <!-- Zones -->
+        <rect x="40" y="40" width="560" height="480" rx="8" fill="rgba(26,39,68,0.02)" stroke="rgba(26,39,68,0.10)" stroke-width="0.8"/>
+        <rect x="680" y="40" width="560" height="480" rx="8" fill="rgba(26,39,68,0.02)" stroke="rgba(26,39,68,0.10)" stroke-width="0.8"/>
+        <line x1="640" y1="64" x2="640" y2="512" stroke="rgba(26,39,68,0.12)" stroke-width="0.8"/>
+        <rect x="52" y="48" width="300" height="12" rx="2" fill="#f4f7fb"/>        <text x="202" y="57" fill="#4a6285" font-size="8" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">2D SCATTERED SAMPLING · OFFICIAL STEREOINR</text>        <rect x="692" y="48" width="268" height="12" rx="2" fill="#f4f7fb"/>        <text x="826" y="57" fill="#4a6285" font-size="8" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">1D SCANLINE GATHER · EPA-1D (OURS)</text>        <!-- Left schematic: 5x5 feature grid with scattered 2D samples -->
+        <rect x="200" y="88" width="240" height="240" fill="rgba(26,39,68,0.02)" stroke="rgba(26,39,68,0.28)" stroke-width="1"/>
+        <rect x="200" y="88" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="248" y="88" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="296" y="88" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="344" y="88" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="392" y="88" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="200" y="136" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="248" y="136" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="296" y="136" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="344" y="136" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="392" y="136" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="200" y="184" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="248" y="184" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="296" y="184" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="344" y="184" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="392" y="184" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="200" y="232" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="248" y="232" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="296" y="232" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="344" y="232" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="392" y="232" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="200" y="280" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="248" y="280" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="296" y="280" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="344" y="280" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="392" y="280" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <path d="M 272 208 H 296 V 112 H 416" fill="none" stroke="#3d4f72" stroke-width="1.1" stroke-dasharray="4 3" stroke-linejoin="round" opacity="0.85"/>        <path d="M 272 208 H 348 V 160 H 368" fill="none" stroke="#3d4f72" stroke-width="1.1" stroke-dasharray="4 3" stroke-linejoin="round" opacity="0.85"/>        <path d="M 272 208 H 224 V 256" fill="none" stroke="#3d4f72" stroke-width="1.1" stroke-dasharray="4 3" stroke-linejoin="round" opacity="0.85"/>        <path d="M 272 208 V 304 H 368" fill="none" stroke="#3d4f72" stroke-width="1.1" stroke-dasharray="4 3" stroke-linejoin="round" opacity="0.85"/>        <rect x="248" y="184" width="48" height="48" fill="rgba(61,79,114,0.14)" stroke="#3d4f72" stroke-width="1.2"/>        <rect x="392" y="88" width="48" height="48" fill="rgba(26,39,68,0.04)" stroke="#3d4f72" stroke-width="1"/>        <rect x="344" y="136" width="48" height="48" fill="rgba(26,39,68,0.04)" stroke="#3d4f72" stroke-width="1"/>        <rect x="200" y="232" width="48" height="48" fill="rgba(26,39,68,0.04)" stroke="#3d4f72" stroke-width="1"/>        <rect x="344" y="280" width="48" height="48" fill="rgba(26,39,68,0.04)" stroke="#3d4f72" stroke-width="1"/>        <circle cx="272" cy="208" r="4" fill="#1a2744"/>        <text x="272" y="228" fill="#1a2744" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle">query</text>        <circle cx="416" cy="112" r="3.2" fill="#3d4f72"/>        <circle cx="368" cy="160" r="3.2" fill="#3d4f72"/>        <circle cx="224" cy="256" r="3.2" fill="#3d4f72"/>        <circle cx="368" cy="304" r="3.2" fill="#3d4f72"/>
+        <!-- Right schematic: 5x5 feature grid with contiguous scanline read -->
+        <rect x="840" y="88" width="240" height="240" fill="rgba(26,39,68,0.02)" stroke="rgba(26,39,68,0.28)" stroke-width="1"/>
+        <rect x="840" y="184" width="240" height="48" fill="rgba(27,79,156,0.08)" stroke="#1b4f9c" stroke-width="1.2"/>        <rect x="840" y="88" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="888" y="88" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="936" y="88" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="984" y="88" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="1032" y="88" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="840" y="136" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="888" y="136" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="936" y="136" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="984" y="136" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="1032" y="136" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <line x1="840" y1="184" x2="840" y2="232" stroke="rgba(27,79,156,0.25)" stroke-width="0.8"/>        <line x1="888" y1="184" x2="888" y2="232" stroke="rgba(27,79,156,0.25)" stroke-width="0.8"/>        <line x1="936" y1="184" x2="936" y2="232" stroke="rgba(27,79,156,0.25)" stroke-width="0.8"/>        <line x1="984" y1="184" x2="984" y2="232" stroke="rgba(27,79,156,0.25)" stroke-width="0.8"/>        <line x1="1032" y1="184" x2="1032" y2="232" stroke="rgba(27,79,156,0.25)" stroke-width="0.8"/>        <rect x="840" y="232" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="888" y="232" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="936" y="232" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="984" y="232" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="1032" y="232" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="840" y="280" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="888" y="280" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="936" y="280" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="984" y="280" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <rect x="1032" y="280" width="48" height="48" fill="none" stroke="rgba(26,39,68,0.14)" stroke-width="0.8"/>        <line x1="860" y1="208" x2="1064" y2="208" stroke="#1b4f9c" stroke-width="1.4" marker-end="url(#arrow-accent)"/>        <circle cx="864" cy="208" r="3.2" fill="#1b4f9c"/>        <circle cx="912" cy="208" r="3.2" fill="#1b4f9c"/>        <circle cx="960" cy="208" r="3.2" fill="#1b4f9c"/>        <circle cx="1008" cy="208" r="3.2" fill="#1b4f9c"/>        <circle cx="1056" cy="208" r="3.2" fill="#1b4f9c"/>        <text x="960" y="196" fill="#1b4f9c" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">y_L = y_R</text>
+        <text x="320" y="352" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Free 2D offsets (Δx, Δy): row-crossing cache misses</text>
+        <text x="960" y="352" fill="#1b4f9c" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Strict scanline row: coalesced 1D read burst</text>
+        <!-- Horizontal flow connectors -->
+        <line x1="216" y1="436" x2="252" y2="436" stroke="#3d4f72" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="388" y1="436" x2="424" y2="436" stroke="#3d4f72" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="856" y1="436" x2="892" y2="436" stroke="#3d4f72" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="1028" y1="436" x2="1064" y2="436" stroke="#3d4f72" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+
+        <!-- Node: Query (x,y) -->
+        <rect x="80" y="404" width="136" height="64" rx="6" fill="#f4f7fb"/>
+        <rect x="80" y="404" width="136" height="64" rx="6" fill="rgba(61,79,114,0.10)" stroke="#4a6285" stroke-width="1.0"/>
+        <rect x="88" y="410" width="26" height="12" rx="2" fill="transparent" stroke="rgba(74,98,133,0.45)" stroke-width="0.8"/>
+        <text x="101" y="419" fill="#4a6285" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">IN</text>
+        <text x="148" y="442" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Query (x,y)</text>
+        <text x="148" y="460" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">2D image grid</text>
+        <!-- Node: grid_sample -->
+        <rect x="252" y="404" width="136" height="64" rx="6" fill="#f4f7fb"/>
+        <rect x="252" y="404" width="136" height="64" rx="6" fill="#ffffff" stroke="#1a2744" stroke-width="1.0"/>
+        <rect x="260" y="410" width="26" height="12" rx="2" fill="transparent" stroke="rgba(26,39,68,0.35)" stroke-width="0.8"/>
+        <text x="273" y="419" fill="#1a2744" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">OP</text>
+        <text x="320" y="442" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">grid_sample</text>
+        <text x="320" y="460" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">4-pt offset</text>
+        <!-- Node: DRAM misses -->
+        <rect x="424" y="404" width="136" height="64" rx="6" fill="#f4f7fb"/>
+        <rect x="424" y="404" width="136" height="64" rx="6" fill="#ffffff" stroke="#1a2744" stroke-width="1.0"/>
+        <rect x="432" y="410" width="26" height="12" rx="2" fill="transparent" stroke="rgba(26,39,68,0.35)" stroke-width="0.8"/>
+        <text x="445" y="419" fill="#1a2744" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">HW</text>
+        <text x="492" y="442" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">DRAM misses</text>
+        <text x="492" y="460" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">cache-line split</text>
+        <!-- Node: Scanline row -->
+        <rect x="720" y="404" width="136" height="64" rx="6" fill="#f4f7fb"/>
+        <rect x="720" y="404" width="136" height="64" rx="6" fill="rgba(61,79,114,0.10)" stroke="#4a6285" stroke-width="1.0"/>
+        <rect x="728" y="410" width="26" height="12" rx="2" fill="transparent" stroke="rgba(74,98,133,0.45)" stroke-width="0.8"/>
+        <text x="741" y="419" fill="#4a6285" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">IN</text>
+        <text x="788" y="442" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Scanline row</text>
+        <text x="788" y="460" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">y_L = y_R</text>
+        <!-- Node: 1D gather -->
+        <rect x="892" y="404" width="136" height="64" rx="6" fill="#f4f7fb"/>
+        <rect x="892" y="404" width="136" height="64" rx="6" fill="#ffffff" stroke="#1a2744" stroke-width="1.0"/>
+        <rect x="900" y="410" width="26" height="12" rx="2" fill="transparent" stroke="rgba(26,39,68,0.35)" stroke-width="0.8"/>
+        <text x="913" y="419" fill="#1a2744" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">OP</text>
+        <text x="960" y="442" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">1D gather</text>
+        <text x="960" y="460" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">dim=3 contiguous</text>
+        <!-- Node: Native NPU -->
+        <rect x="1064" y="404" width="136" height="64" rx="6" fill="#f4f7fb"/>
+        <rect x="1064" y="404" width="136" height="64" rx="6" fill="rgba(27,79,156,0.08)" stroke="#1b4f9c" stroke-width="1.2"/>
+        <rect x="1072" y="410" width="26" height="12" rx="2" fill="rgba(27,79,156,0.08)" stroke="rgba(27,79,156,0.45)" stroke-width="0.8"/>
+        <text x="1085" y="419" fill="#1b4f9c" font-size="7" font-weight="500" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">NPU</text>
+        <text x="1132" y="442" fill="#1a2744" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Native NPU</text>
+        <text x="1132" y="460" fill="#3d4f72" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">1,495/1,495 ops</text>
+        <!-- Legend strip -->
+        <line x1="40" y1="572" x2="1240" y2="572" stroke="rgba(26,39,68,0.12)" stroke-width="0.8"/>
+        <text x="40" y="596" fill="#3d4f72" font-size="8" font-weight="500" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND</text>
+
+        <rect x="40" y="608" width="16" height="12" rx="2" fill="rgba(61,79,114,0.14)" stroke="#3d4f72" stroke-width="1"/>
+        <text x="64" y="619" fill="#3d4f72" font-size="11" font-family="'Geist', system-ui, sans-serif">Query cell</text>
+
+        <line x1="164" y1="614" x2="192" y2="614" stroke="#3d4f72" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <text x="200" y="619" fill="#3d4f72" font-size="11" font-family="'Geist', system-ui, sans-serif">Scattered 2D sampling path</text>
+
+        <rect x="398" y="608" width="16" height="12" rx="2" fill="rgba(27,79,156,0.08)" stroke="#1b4f9c" stroke-width="1.2"/>
+        <text x="422" y="619" fill="#3d4f72" font-size="11" font-family="'Geist', system-ui, sans-serif">Focal scanline path (EPA-1D)</text>
+
+        <text x="40" y="660" fill="#4a6285" font-size="9" font-family="'Geist Mono', monospace">Hardware check: 1,495/1,495 ops compiled natively to Qualcomm Hexagon NPU (0% CPU fallback); 2D GridSample rejected.</text>
+        <text x="1240" y="660" fill="#4a6285" font-size="9" font-family="'Geist Mono', monospace" text-anchor="end">Blueprint preset · Geist / Geist Mono</text>
+
+      </svg>
+    </div>
+    <div class="footer">
+      <span>Source: src/edge_stereoinr/phase2_edge_inr/backbones/stereoinr_scale_liberated.py · deployment/qnn_export/</span>
+      <span>Blueprint preset · Blueprint skin</span>
+    </div>
+  </div>
+</body>
+</html>

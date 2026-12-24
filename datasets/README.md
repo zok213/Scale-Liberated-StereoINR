@@ -30,7 +30,7 @@ datasets/
 │           ├── lr_x2/                      #   LR x2
 │           └── lr_x4/                      #   LR x4
 │
-├── Quest3S_UserStereo_Harvested/           # BỘ DỮ LIỆU QUỸ ĐẠO THỰC TẾ META QUEST 3S (8-PHASE TRAJECTORY)
+├── <private_user_dataset>/           # BỘ DỮ LIỆU QUỸ ĐẠO THỰC TẾ META QUEST 3S (8-PHASE TRAJECTORY)
 │   ├── quest3s_trajectory_manifest.json    # Bảng chỉ mục metadata chi tiết của 8 pha quỹ đạo
 │   ├── train/                              # Tập huấn luyện nội bộ kính (5 pha không gian)
 │   │   ├── hr/                             #   Ảnh gốc 854x480 trích từ video Quest 3S (Trái/Phải)
@@ -49,7 +49,7 @@ datasets/
 │   └── training/                           # Phục vụ huấn luyện nhận thức chiều sâu học có giám sát
 │
 └── raw_captures/                           # THƯ MỤC LƯU TRỮ VIDEO GỐC TỪ THIẾT BỊ
-    └── WhatsApp Video 2026-11-11 at 15.49.47.mp4 (147.96 giây, 8,876 frames, 60 FPS)
+    └── quest3s_capture.mp4 (user-provided, not redistributed)
 ```
 
 ---
@@ -62,7 +62,7 @@ datasets/
 | **Middlebury (Test)** | Scharstein et al. | $5\text{ cặp}$ | $680 \times 440$ | Ánh sáng kiểm soát trong lab, kết cấu vi mô (vải, kim loại, bóng đổ) | Đánh giá khả năng khôi phục vân bề mặt cực hạn |
 | **KITTI 2012 (Test)** | Geiger et al. | $20\text{ cặp}$ | $1242 \times 375$ | Baseline camera lập thể rộng ($B=0.54\text{m}$), chuyển động xe ô tô | Đánh giá tính nhất quán thị sai khoảng cách xa |
 | **KITTI 2015 (Test)** | Menze et al. | $20\text{ cặp}$ | $1242 \times 375$ | Cảnh giao thông phức tạp, người đi bộ, phản xạ kính lái | Đánh giá độ chịu lỗi khi có bóng ma (Ghosting) |
-| **Quest 3S 8-Phase Trajectory** | Video thực tế từ kính (`WhatsApp Video`) | $8\text{ pha khép kín}$ | $854 \times 480$ | Quang học thấu kính Fresnel, méo góc ngoại vi, nhiễu cảm biến passthrough | Kiểm chứng trực tiếp trên kính Meta Quest 3S |
+| **Quest 3S 8-Phase Trajectory** | User-captured passthrough (not redistributed) | $8\text{ phases}$ | $854 \times 480$ | Quang học thấu kính Fresnel, méo góc ngoại vi, nhiễu cảm biến passthrough | Kiểm chứng trực tiếp trên kính Meta Quest 3S |
 
 ---
 

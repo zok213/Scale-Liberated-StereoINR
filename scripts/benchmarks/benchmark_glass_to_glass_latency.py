@@ -24,7 +24,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-ROOT_DIR = r"d:\Gitrepo\Active Stereo RL"
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 
 def profile_glass_to_glass_latency():
     print("=" * 80)

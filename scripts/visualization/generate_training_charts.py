@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 from matplotlib.ticker import MultipleLocator, FormatStrFormatter
 
-ROOT_DIR = r"d:\Gitrepo\Active Stereo RL"
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 OUTPUT_DIR = os.path.join(ROOT_DIR, 'outputs', 'presentation_slides')
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 

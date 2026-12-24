@@ -15,7 +15,7 @@ import torch
 import torch.nn as nn
 import onnx
 
-ROOT_DIR = r"d:\Gitrepo\Active Stereo RL"
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 sys.path.insert(0, ROOT_DIR)
 
 from src.edge_stereoinr.phase2_edge_inr.backbones.dyt_continuous_scale_inr import ContinuousDyTEdgeINR

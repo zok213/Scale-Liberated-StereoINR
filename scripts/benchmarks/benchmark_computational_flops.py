@@ -12,7 +12,7 @@ import torch
 import torch.nn as nn
 from torch.profiler import profile, ProfilerActivity
 
-ROOT_DIR = r"d:\Gitrepo\Active Stereo RL"
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 sys.path.insert(0, ROOT_DIR)
 sys.path.insert(0, os.path.join(ROOT_DIR, 'external', 'NAFRSSR'))
 

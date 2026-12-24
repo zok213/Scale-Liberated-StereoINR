@@ -18,7 +18,7 @@ import glob
 import numpy as np
 from PIL import Image
 
-ROOT_DIR = r"d:\Gitrepo\Active Stereo RL"
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 CALIB_DIR = os.path.join(ROOT_DIR, 'deployment', 'qnn_export', 'calibration_data')
 os.makedirs(CALIB_DIR, exist_ok=True)
 

@@ -11,7 +11,7 @@ Analyzes layer-by-layer assembly mapping to Hexagon Vector eXtensions (HVX):
 import os
 import sys
 
-ROOT_DIR = r"d:\Gitrepo\Active Stereo RL"
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 
 def profile_hexagon_hvx():
     print("=" * 80)
