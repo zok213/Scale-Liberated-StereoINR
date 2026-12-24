@@ -1,287 +1,171 @@
 # Scale-Liberated StereoINR: Continuous Stereo Super-Resolution with 1D Epipolar Parallax Attention for Meta Quest 3S Passthrough
 
-
 [![Research](https://img.shields.io/badge/Research-Edge%20XR%20Stereo%20SR-2b6cb0.svg)](#overview)
-
 [![Target Hardware](https://img.shields.io/badge/Target%20Device-Meta%20Quest%203S%20%7C%20Snapdragon%20XR2%20Gen%202-805ad5.svg)](#hardware-truth-and-deployment-architecture)
-
 [![Model Scale](https://img.shields.io/badge/Model-4.47M%20Params%20(9.8x%20Smaller)-38a169.svg)](#quantitative-results)
-
 [![Dual T4 Speedup](https://img.shields.io/badge/Dual%20T4-57.4x%20Faster%20Latency-3182ce.svg)](#quantitative-results)
-
 [![Qualcomm NPU](https://img.shields.io/badge/Hexagon%20NPU-1%2C495%2F1%2C495%20Ops%20(0%25%20Fallback)-d69e2e.svg)](#hardware-truth-and-deployment-architecture)
-
 [![Tests](https://img.shields.io/badge/Unit%20%26%20Audit-37%2F37%20PASS-38a169.svg)](#verification-and-testing)
-
 [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg)](LICENSE)
 
-
 ---
-
 
 ## Table of Contents
-
 1. [Overview & Research Motivation](#overview)
-
 2. [Key Contributions](#key-contributions)
-
 3. [Architecture & Methodology](#architecture--methodology)
-
 4. [Research Pipeline Diagram](#research-pipeline-diagram)
-
 5. [Training Objective & Optimization](#training-objective--optimization)
-
 6. [Datasets & Evaluation Protocol](#datasets--evaluation-protocol)
-
 7. [Quantitative Results](#quantitative-results)
-
 8. [Hardware Truth & Deployment Architecture](#hardware-truth--deployment-architecture)
-
 9. [Qualitative Visual Comparisons](#qualitative-visual-comparisons)
-
 10. [Repository Structure](#repository-structure)
-
 11. [Quickstart & Reproducibility](#quickstart--reproducibility)
-
 12. [Limitations & Candid Discussion](#limitations--candid-discussion)
-
 13. [Citation & License](#citation--license)
 
-
 ---
-
 
 ## Overview
 
-
 ### The Problem
-
 Video see-through (VST) passthrough is the core sensing modality for Mixed Reality (MR) headsets such as the **Meta Quest 3S**. Two physical constraints dominate real-time passthrough super-resolution:
 
-
 1. **Optical acuity limit (~20 PPD):** The dual passthrough cameras yield roughly 20 pixels per degree (PPD) at the center of the field of view, which blurs fine text smaller than 12 pt at typical reading distances (~35 cm) and causes eye strain.
-
 2. **Stringent frame latency budget (11.11 ms at 90 Hz):** Standalone XR displays refresh at 90 Hz, leaving a strict 11.11 ms budget for capture, neural reconstruction, compositing, and time-warp display before motion-to-photon lag triggers vestibular discomfort.
-
 3. **Binocular geometric consistency (retinal rivalry):** Any sub-pixel phase or disparity mismatch between reconstructed left and right views induces retinal rivalry, visual fatigue, and loss of stereoscopic fusion.
 
-
 ### Why Baseline StereoINR Fails on Edge XR Hardware
-
 Official **StereoINR** (*ACM Multimedia 2025*, `arXiv:2505.05509`) introduced arbitrary-scale continuous stereo super-resolution via implicit neural representations (INR), but its architecture is bottlenecked on mobile hardware:
-
 - **43.79M parameters** (41.8 MB INT8; 167.1 MB FP32) — roughly 10× larger than required for edge deployment.
-
 - **Unconstrained 2D deformable cross-attention (`grid_sample`)**: random non-contiguous 2D memory accesses degrade DRAM/L2 cache locality and are rejected by the Qualcomm Hexagon NPU compiler.
-
 - **7,500.00 ms/frame (0.13 FPS)** on a Tesla T4 GPU — **675× over** the 11.11 ms 90 Hz VR budget.
 
-
 ### Our Approach: Scale-Liberated StereoINR (4.47M Parameters)
-
-In calibrated rectified stereo cameras, corresponding points lie strictly on the **same horizontal epipolar scanline ($y_L = y_R$)**. Free 2D sampling is therefore geometrically redundant. **Scale-Liberated StereoINR** enforces this physical constraint via **1D Epipolar Parallax Attention (EPA-1D)**, combines **Lipschitz-bounded Dynamic Tanh (DyT)** residual blocks with structural reparameterization (**RepDyT**), and uses a **continuous Fourier coordinate decoder** to achieve arbitrary-scale continuous super-resolution in **4,468,180 deploy parameters**, running **57.4× faster** on dual Tesla T4 GPUs and compiling **100% natively (1,495/1,495 ops, 0% CPU fallback)** onto Qualcomm Hexagon NPU hardware.
-
+In calibrated rectified stereo cameras, corresponding points lie strictly on the **same horizontal epipolar scanline ($y\_L = y\_R$)**. Free 2D sampling is therefore geometrically redundant. **Scale-Liberated StereoINR** enforces this physical constraint via **1D Epipolar Parallax Attention (EPA-1D)**, combines **Lipschitz-bounded Dynamic Tanh (DyT)** residual blocks with structural reparameterization (**RepDyT**), and uses a **continuous Fourier coordinate decoder** to achieve arbitrary-scale continuous super-resolution in **4,468,180 deploy parameters**, running **57.4× faster** on dual Tesla T4 GPUs and compiling **100% natively (1,495/1,495 ops, 0% CPU fallback)** onto Qualcomm Hexagon NPU hardware.
 
 ---
-
 
 ## Key Contributions
 
-
-1. **Epipolar-Structured 1D Attention (EPA-1D):** Restricts cross-view correlation strictly to horizontal scanlines ($y_L = y_R$) for each query position $j$ (full softmax over $k \in \{0,\dots,W-1\}$ in the reference `EpipolarAttention` implementation, $\mathcal{O}(H W^2 d_h)$); separate windowed variants (`WindowedSCAM`, `OcclusionGatedWindowedSCAM`) restrict to a $K=17$ hypothesis grid for $\mathcal{O}(H W K d)$. Turns scattered 2D `grid_sample` reads into contiguous 1D memory bursts.
-
-2. **RepDyT Edge Backbone with Strict Lipschitz Bounds:** Multi-branch convolutional blocks (`3×3` + `1×1` + Dirac identity) during training collapse exactly to a single fused `3×3` Conv2d at deploy (`switch_to_deploy()`, max parity diff `< 1e-4`, empirically `0.00e+00`), with residual variance damping (`res_scale = 0.2`) and Dynamic Tanh activation clamped to $\gamma_{\max} \le 2.0$ for outlier-free Symmetric INT8 Post-Training Quantization (PTQ).
-
+1. **Epipolar-Structured 1D Attention (EPA-1D):** Restricts cross-view correlation strictly to horizontal scanlines ($y\_L = y\_R$) for each query position $j$ (full softmax over $k \in \{0,\dots,W-1\}$ in the reference `EpipolarAttention` implementation, $\mathcal{O}(H W^2 d\_h)$); separate windowed variants (`WindowedSCAM`, `OcclusionGatedWindowedSCAM`) restrict to a $K=17$ hypothesis grid for $\mathcal{O}(H W K d)$. Turns scattered 2D `grid_sample` reads into contiguous 1D memory bursts.
+2. **RepDyT Edge Backbone with Strict Lipschitz Bounds:** Multi-branch convolutional blocks (`3×3` + `1×1` + Dirac identity) during training collapse exactly to a single fused `3×3` Conv2d at deploy (`switch_to_deploy()`, max parity diff `< 1e-4`, empirically `0.00e+00`), with residual variance damping (`res_scale = 0.2`) and Dynamic Tanh activation clamped to $\gamma\_{\max} \le 2.0$ for outlier-free Symmetric INT8 Post-Training Quantization (PTQ).
 3. **Continuous Fourier Coordinate Decoder:** Uses multi-frequency sinusoidal coordinate encoding and a lightweight 3-layer MLP with zero-initialized residual output for exact Bicubic identity initialization and monotonic continuous-scale refinement.
-
 4. **Multi-Task Stereo Consistency Loss:** Combines Charbonnier, bidirectional horizontal epipolar warping with Left-Right Consistency (LRC) occlusion masking, 2D FFT spectral magnitude loss, and teacher feature distillation.
-
 5. **End-to-End Hardware Deployment Pipeline:** Verified on dual Tesla T4 GPUs, Qualcomm AI Hub / Hexagon V73 NPU (`358.64 ms` full-frame INT8; **`4.20 ms`** for a central `256×256` foveated patch -> **`6.16 ms`** Glass-to-Glass, **162.3 FPS**), Unity 6 Sentis GPU Compute shaders, and native Vulkan/OpenXR fallbacks.
-
 
 ---
 
-
 ## Architecture & Methodology
-
 
 ### Side-by-Side Architecture Comparison
 
-
 The figure below compares the official StereoINR pipeline with the proposed **Scale-Liberated StereoINR**. The left branch retains unconstrained 2D deformable sampling and a 41.23M-parameter HAT backbone, causing scattered DRAM reads and NPU compilation rejection. The right branch replaces 2D sampling with EPA-1D scanline attention, uses 8× RepDyT residual blocks with dense `RepConv2d` (3×3 + 1×1 + Dirac, `res_scale=0.2`), and decodes via a disparity estimator + continuous Fourier MLP.
-
 
 ![Architecture Comparison: Official StereoINR vs. Scale-Liberated StereoINR](docs/assets/architecture_pipeline_dual_comparison.png)
 
-
 | Stage | Official StereoINR (43.79M) | Scale-Liberated StereoINR (4.47M) |
 | :--- | :--- | :--- |
-| **Input** | LR stereo pair $(\mathbf{I}_L, \mathbf{I}_R)$, $6 \times H_{\mathrm{lr}} \times W_{\mathrm{lr}}$ | Rectified LR stereo pair ($y_L = y_R$), per-eye $3 \times H_{\mathrm{lr}} \times W_{\mathrm{lr}}$ |
-| **Feature Embedding** | $\mathrm{Conv}_{3\times3}$ ($6 \to 180$, split per view) | $\mathrm{Conv}_{3\times3}$ ($3 \to 144$) + $\mathrm{DyT}$ |
+| **Input** | LR stereo pair $(\mathbf{I}\_L, \mathbf{I}\_R)$, $6 \times H\_{\mathrm{lr}} \times W\_{\mathrm{lr}}$ | Rectified LR stereo pair ($y\_L = y\_R$), per-eye $3 \times H\_{\mathrm{lr}} \times W\_{\mathrm{lr}}$ |
+| **Feature Embedding** | $\mathrm{Conv}\_{3\times3}$ ($6 \to 180$, split per view) | $\mathrm{Conv}\_{3\times3}$ ($3 \to 144$) + $\mathrm{DyT}$ |
 | **Backbone** | 72-layer HAT Transformer (41.23M) | 8× `RepDyTResidualBlock` (dense 3×3+1×1+Dirac, `res_scale=0.2`) |
-| **Stereo Fusion** | DGASU 2D Deformable Cross-Attention (`grid_sample`, $\mathcal{O}((HW)^2)$) | **EPA-1D** (8× 1D scanline attention, 4 heads $d_h=36$, $\mathcal{O}(H W^2 d_h)$ full scanline) |
+| **Stereo Fusion** | DGASU 2D Deformable Cross-Attention (`grid_sample`, $\mathcal{O}((HW)^2)$) | **EPA-1D** (8× 1D scanline attention, 4 heads $d\_h=36$, $\mathcal{O}(H W^2 d\_h)$ full scanline) |
 | **Disparity & Decoder** | Continuous coordinate MLP + bilinear | Disparity estimator (`disp_net`: 288→64→1 Tanh) + Fourier continuous MLP ($308 \to 256 \to 256 \to 3$) |
 | **Memory Access** | Scattered 2D (DRAM thrashing) | **Contiguous 1D scanline bursts** |
 | **Qualcomm Hexagon NPU** | Compilation rejected (`GridSample`) | **1,495 / 1,495 ops native NPU (0% CPU fallback)** |
 | **Parameters (train/deploy)** | 43,791,595 | 4,799,956 / 4,468,180 |
+
 ### Core Formulations
 
-
 **1. 1D Epipolar Parallax Attention (EPA-1D):**
-
-For rectified stereo scanlines with matching vertical coordinate $y_L = y_R$, attention is computed along the horizontal axis:
-
-$$A_{ijk} = \mathrm{softmax}_k\!\left(\frac{Q_L(i,j)\,K_R(i,k)^{\top}}{\sqrt{d_k}}\right), \quad k \in \{0,\dots,W-1\}$$
-
-The full-scanline variant is $\mathcal{O}(H W^2 d_h)$; windowed variants (`WindowedSCAM` with 17 fixed offsets, `OcclusionGatedWindowedSCAM`) restrict to $\mathcal{O}(H W K d)$ with $K=17$.
-
+For rectified stereo scanlines with matching vertical coordinate $y\_L = y\_R$, attention is computed along the horizontal axis:
+$$A\_{ijk} = \mathrm{softmax}\_k\!\left(\frac{Q\_L(i,j)\,K\_R(i,k)^{\top}}{\sqrt{d\_k}}\right), \quad k \in \{0,\dots,W-1\}$$
+The full-scanline variant is $\mathcal{O}(H W^2 d\_h)$; windowed variants (`WindowedSCAM` with 17 fixed offsets, `OcclusionGatedWindowedSCAM`) restrict to $\mathcal{O}(H W K d)$ with $K=17$.
 
 **2. Dynamic Tanh (DyT) with Lipschitz Bound:**
-
-$$\mathrm{DyT}(x) = \tanh(\mathrm{clamp}(\alpha, -\gamma_{\max}, \gamma_{\max}) \odot x) + \beta, \quad \gamma_{\max} = 2.0$$
-
-Since $|\tanh(\cdot)| \le 1$, the output is bounded by $\|\mathrm{DyT}\|_\infty \le 1 + |\beta|$; the Lipschitz constant w.r.t. input is $|\alpha_{\mathrm{clamped}}| \le \gamma_{\max}=2.0$. This prevents dynamic-range dilation under extreme outliers and guarantees lossless Symmetric INT8 PTQ.
-
+$$\mathrm{DyT}(x) = \tanh(\mathrm{clamp}(\alpha, -\gamma\_{\max}, \gamma\_{\max}) \odot x) + \beta, \quad \gamma\_{\max} = 2.0$$
+Since $|\tanh(\cdot)| \le 1$, the output is bounded by $\|\mathrm{DyT}\|\_\infty \le 1 + |\beta|$; the Lipschitz constant w.r.t. input is $|\alpha\_{\mathrm{clamped}}| \le \gamma\_{\max}=2.0$. This prevents dynamic-range dilation under extreme outliers and guarantees lossless Symmetric INT8 PTQ.
 
 **3. Structural Reparameterization (RepDyT):**
-
 During training, each residual block uses parallel branches:
-
-$$W_{\mathrm{fused}} = W_{3\times3} + \mathrm{pad}_{3\times3}(W_{1\times1}) + W_{\mathrm{dirac}}$$
-
+$$W\_{\mathrm{fused}} = W\_{3\times3} + \mathrm{pad}\_{3\times3}(W\_{1\times1}) + W\_{\mathrm{dirac}}$$
 At deployment (`switch_to_deploy()`), the branches fuse algebraically into a single `3×3` convolution with zero inference overhead and exact functional parity. Dirac warm-start subtracts the identity kernel from pretrained weights so initial outputs are bitwise invariant.
-
 
 ### Memory Access Mechanisms
 
-
 The figure below contrasts the scattered 2D sampling pattern of StereoINR with the contiguous 1D burst reads of EPA-1D. On the left, unconstrained `grid_sample` calls scatter memory reads across both spatial axes, breaking L1/L2 cache lines and saturating DRAM bandwidth. On the right, EPA-1D restricts attention to horizontal scanlines, enabling coalesced 1D burst reads that maximize LPDDR5 bandwidth and Qualcomm Hexagon HVX vector throughput.
-
 
 ![Memory Access Comparison: 2D Scattered vs 1D Contiguous](docs/assets/memory_access_epipolar_mechanism.png)
 
-
 ---
-
 
 ## Research Pipeline Diagram
 
-
 ```mermaid
-
 flowchart TB
-
     subgraph IN["1. Stereo Input & Rectification"]
-
         L["Left Passthrough Image I_L<br/>(LR ×4 or Continuous Scale s)"] --> RECT["Rectified Epipolar Geometry<br/>y_L = y_R"]
-
         R["Right Passthrough Image I_R<br/>(LR ×4 or Continuous Scale s)"] --> RECT
-
     end
-
 
     subgraph ENC["2. Stereo Feature Extraction & 1D Epipolar Fusion"]
-
         RECT --> STEM["Shared Stem<br/>Conv3x3 (3→144) + DynamicTanh"]
-
         STEM --> FL["Left Feature Stream f_L"]
-
         STEM --> FR["Right Feature Stream f_R"]
-
         FL --> BLK["8× RepDyT Residual Blocks<br/>res_scale=0.2, γ_max ≤ 2.0"]
-
         FR --> BLK
-
         BLK --> EPA["8× 1D Epipolar Parallax Attention (EPA-1D)<br/>Scanline-Restricted (y_L = y_R), 4 Heads"]
-
         BLK --> DNET["Bidirectional Disparity Estimator<br/>disp_net(2C→64→1 Tanh)"]
-
         EPA --> WARP["Differentiable Horizontal Warping<br/>(Contiguous 1D Gather)"]
-
         DNET --> WARP
-
     end
-
 
     subgraph DEC["3. Continuous Coordinate INR Decoder"]
-
         WARP --> ENCORD["Multi-Frequency Fourier Encoding<br/>[sin/cos(2^k π x,y)], k=0..3 + cell size"]
-
         WARP --> MLP["Residual Continuous MLP<br/>308 → 256 → 256 → 3 (zero-init output)"]
-
         ENCORD --> MLP
-
         MLP --> SR["Continuous SR Output + Bicubic Anchored Residual"]
-
     end
-
 
     subgraph DEP["4. Verification, Optimization & Edge Deployment"]
-
         SR --> TRAIN["Multi-Task Loss Training<br/>L_Charb + 0.5 L_Warp + 0.1 L_FFT + 0.25 L_KD"]
-
         TRAIN --> FUSE["RepDyT Deployment Fuse<br/>4,468,180 params | 4.26 MB INT8"]
-
         FUSE --> T4["Dual Tesla T4 Benchmark<br/>130.65 ms (7.65 FPS) | 426 MB VRAM"]
-
         FUSE --> QNN["Qualcomm QNN Hexagon NPU<br/>1,495/1,495 ops | INT8 358.64 ms full / 4.20 ms fovea"]
-
         FUSE --> SENTIS["Meta Quest 3S Production Path<br/>Unity 6 Sentis (Adreno 740 Vulkan Compute)<br/>+ Hann Radial α-Blend Foveated Pipeline"]
-
     end
-
 ```
 
-
 ### Foveated Passthrough Pipeline
-
 ![Foveated Passthrough Pipeline and Hann Blending](docs/assets/foveated_passthrough_pipeline.png)
 
-
 For full-frame inference on mobile standalone hardware, processing an entire stereo frame exceeds the 11.11 ms 90 Hz budget. Applying a fixed central `256×256` foveal tile through the Hexagon NPU takes **4.20 ms** (`6.16 ms` Glass-to-Glass, **162.3 FPS**), blended into peripheral Bicubic passthrough with a radial Hann falloff:
-
-$$\alpha(r) = 0.5 + 0.5\cos\!\left(\pi\,\frac{r - r_{\mathrm{in}}}{r_{\mathrm{out}} - r_{\mathrm{in}}}\right)$$
-
+$$\alpha(r) = 0.5 + 0.5\cos\!\left(\pi\,\frac{r - r\_{\mathrm{in}}}{r\_{\mathrm{out}} - r\_{\mathrm{in}}}\right)$$
 
 Because Meta Quest 3S lacks hardware eye-tracking cameras, the foveal tile is fixed to the optical center, adhering to standard fixed-foveated display paradigms.
 
-
 ---
-
 
 ## Training Objective & Optimization
 
-
 The unified multi-task objective (`src/edge_stereoinr/phase2_edge_inr/backbones/stereoinr_scale_liberated.py` -> `MultiTaskLossSuite`) balances photometric accuracy, binocular geometric coherence, high-frequency sharpness, and teacher distillation:
-
-
-$$\mathcal{L}_{\mathrm{total}} = \mathcal{L}_{\mathrm{Charb}} + \lambda_{\mathrm{warp}}\,\mathcal{L}_{\mathrm{warp}} + \lambda_{\mathrm{FFT}}\,\mathcal{L}_{\mathrm{FFT}} + \lambda_{\mathrm{KD}}\,\mathcal{L}_{\mathrm{KD}}$$
-
+$$\mathcal{L}\_{\mathrm{total}} = \mathcal{L}\_{\mathrm{Charb}} + \lambda\_{\mathrm{warp}}\,\mathcal{L}\_{\mathrm{warp}} + \lambda\_{\mathrm{FFT}}\,\mathcal{L}\_{\mathrm{FFT}} + \lambda\_{\mathrm{KD}}\,\mathcal{L}\_{\mathrm{KD}}$$
 with default configuration weights in code:
-
-- $\mathcal{L}_{\mathrm{Charb}}$: Charbonnier loss ($\epsilon = 10^{-3}$) robust to passthrough sensor noise.
-
-- $\mathcal{L}_{\mathrm{warp}}$ ($\lambda_{\mathrm{warp}} = 0.5$ in code): Bidirectional horizontal epipolar photometric warping with Left-Right Consistency (LRC) occlusion masking ($\tau = 1.0\text{ px}$).
-
-- $\mathcal{L}_{\mathrm{FFT}}$ ($\lambda_{\mathrm{FFT}} = 0.1$): 2D Real FFT spectral magnitude L1 loss to restore fine text edges.
-
-- $\mathcal{L}_{\mathrm{KD}}$ ($\lambda_{\mathrm{KD}} = 0.25$): Feature-level distillation from the 43.8M StereoINR teacher via a `1×1` projection layer ($180 \to 144$ channels).
-
+- $\mathcal{L}\_{\mathrm{Charb}}$: Charbonnier loss ($\epsilon = 10^{-3}$) robust to passthrough sensor noise.
+- $\mathcal{L}\_{\mathrm{warp}}$ ($\lambda\_{\mathrm{warp}} = 0.5$ in code): Bidirectional horizontal epipolar photometric warping with Left-Right Consistency (LRC) occlusion masking ($\tau = 1.0\text{ px}$).
+- $\mathcal{L}\_{\mathrm{FFT}}$ ($\lambda\_{\mathrm{FFT}} = 0.1$): 2D Real FFT spectral magnitude L1 loss to restore fine text edges.
+- $\mathcal{L}\_{\mathrm{KD}}$ ($\lambda\_{\mathrm{KD}} = 0.25$): Feature-level distillation from the 43.8M StereoINR teacher via a `1×1` projection layer ($180 \to 144$ channels).
 
 *Benchmark protocol note:* The converged Kaggle dual-T4 benchmark model was trained for 12 epochs (7 steps/epoch, batch size 16, DDP over 2× Tesla T4 GPUs, 86.9 s total runtime) with AdamW (`lr=1.5e-3`, cosine annealing, gradient clipping `1.0`). The notebook cell-level objective is Charbonnier-only on the dual-T4 pipeline (`loss_charbonnier`), while the extended `ScaleLiberatedStereoINR` multi-task suite in `MultiTaskLossSuite` uses `1.0 / 0.5 / 0.1 / 0.25`.
 
-
 ![Training Loss Curves](docs/assets/training_loss_curves.png)
-
 
 ---
 
-
 ## Datasets & Evaluation Protocol
 
-
 All standard evaluation benchmarks are kept in `datasets/StereoSR/test/` (lazy-loaded via config):
-
 
 | Dataset | Split | Pairs | Resolution | Role in Evaluation |
 | :--- | :--- | :---: | :---: | :--- |
@@ -290,17 +174,14 @@ All standard evaluation benchmarks are kept in `datasets/StereoSR/test/` (lazy-l
 | **KITTI 2015** | Test | 20 | 1242×375 | Urban traffic with challenging occlusions and reflections |
 | **Flickr1024** | Test | 112 | 1024×512 | Diverse in-the-wild urban/natural stereo pairs |
 | **Quest 3S 8-Phase Trajectory** | Train: P1–P4, P6<br/>Test: P5, P7, P8 | 8 phases | 854×480 (HR)<br/>213×120 (LR ×4) | Closed-loop real passthrough trajectory (lab → atrium → exit → outdoor → return) |
-See [`datasets/README.md`](datasets/README.md) for directory layout and annotation formats.
 
+See [`datasets/README.md`](datasets/README.md) for directory layout and annotation formats.
 
 ---
 
-
 ## Quantitative Results
 
-
 ### 1. Hardware Efficiency (Dual Tesla T4 & Qualcomm Hexagon NPU)
-
 
 | Metric | StereoINR Teacher (43.8M) | Scale-Liberated StereoINR (4.47M) | Improvement |
 | :--- | :---: | :---: | :---: |
@@ -315,13 +196,11 @@ See [`datasets/README.md`](datasets/README.md) for directory layout and annotati
 | **NPU Foveated Patch (`256×256`)** | — | **4.20 ms** | **Fits 11.11 ms 90 Hz budget** |
 | **Glass-to-Glass Latency** | >7,500 ms | **6.16 ms (162.3 FPS)** | **Meets 90 Hz VR budget** |
 | **Peak NPU Memory** | 1,840 MB | **77.29 MB** | **<1% of 8 GB RAM** |
-![Hardware Latency Budget](docs/assets/hardware_latency_budget.png)
 
+![Hardware Latency Budget](docs/assets/hardware_latency_budget.png)
 ![Qualcomm NPU Profiling](docs/assets/qualcomm_npu_profiling.png)
 
-
 ### 2. 15-Scene Crop PSNR / SSIM Benchmark ($\times 4$, $128\times 128$ Crops)
-
 
 | Scene | Bicubic | StereoINR Teacher (43.8M) | Ours (4.47M) | $\Delta$ Ours vs. Bicubic |
 | :--- | :---: | :---: | :---: | :---: |
@@ -341,17 +220,14 @@ See [`datasets/README.md`](datasets/README.md) for directory layout and annotati
 | KITTI 2012 `000000` | 21.58 / 0.7724 | 23.24 / 0.8567 | **21.90 / 0.7842** | **+0.32 dB** |
 | KITTI 2015 `000000` | 26.31 / 0.7892 | 27.96 / 0.8742 | **26.49 / 0.7930** | **+0.18 dB** |
 | **Mean (15 Scenes)** | **24.19 / 0.7851** | **27.32 / 0.8867** | **24.74 / 0.8028** | **+0.56 dB** |
-> **Candid finding:** Our 4.47M student model beats Bicubic on 13 of 15 scenes (+0.56 dB mean PSNR, +0.0177 SSIM) but remains **−2.58 dB below the 43.8M StereoINR teacher**, reflecting the 10× parameter gap and the short 86.9 s optimization schedule. On two high-micro-texture crops (P4 and Middlebury `cloth2`) it sits marginally below Bicubic.
 
+> **Candid finding:** Our 4.47M student model beats Bicubic on 13 of 15 scenes (+0.56 dB mean PSNR, +0.0177 SSIM) but remains **−2.58 dB below the 43.8M StereoINR teacher**, reflecting the 10× parameter gap and the short 86.9 s optimization schedule. On two high-micro-texture crops (P4 and Middlebury `cloth2`) it sits marginally below Bicubic.
 
 ![15-Scene Crop PSNR Comparison](docs/assets/benchmark_psnr_15_scenes.png)
 
-
 ### 3. Stereo Disparity Consistency & Retinal Rivalry Suppression
 
-
-Stereo disparity consistency is quantified by horizontal parallax error after disparity compensation. The benchmark implementation (`evaluate_m2_improved_metrics.py` / `evaluate_stereoinr_paper_metrics.py`) measures a global scalar disparity proxy: for each stereo pair it takes the integer shift $d \in \{0,\dots,14\}$ minimizing mean absolute difference over the overlapping region, i.e. $\mathrm{MAE}_{\mathrm{stereo}} = \min_{d \in [0,14]} \frac{1}{|\Omega_d|}\sum_{(x,y)\in\Omega_d} |I_L(x,y) - I_R(x-d,y)|$. (This is a lower-bound proxy; a per-pixel disparity-map MAE would be stricter.)
-
+Stereo disparity consistency is quantified by horizontal parallax error after disparity compensation. The benchmark implementation (`evaluate_m2_improved_metrics.py` / `evaluate_stereoinr_paper_metrics.py`) measures a global scalar disparity proxy: for each stereo pair it takes the integer shift $d \in \{0,\dots,14\}$ minimizing mean absolute difference over the overlapping region, i.e. $\mathrm{MAE}\_{\mathrm{stereo}} = \min\_{d \in [0,14]} \frac{1}{|\Omega\_d|}\sum\_{(x,y)\in\Omega\_d} |I\_L(x,y) - I\_R(x-d,y)|$. (This is a lower-bound proxy; a per-pixel disparity-map MAE would be stricter.)
 
 | Dataset | Bicubic (Y-PSNR / Stereo MAE) | StereoINR Teacher (Y-PSNR / Stereo MAE) | Ours EPA-1D (Y-PSNR / Stereo MAE) | Stereo MAE vs. Teacher | vs. Bicubic |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -359,11 +235,10 @@ Stereo disparity consistency is quantified by horizontal parallax error after di
 | **KITTI 2012** | 26.16 / 0.0492 | 28.73 / 0.0558 | 26.47 / **0.0478** | **−14.3%** | **−2.8%** |
 | **KITTI 2015** | 24.96 / 0.0522 | 27.44 / 0.0597 | 25.15 / **0.0502** | **−15.9%** | **−3.8%** |
 | **Flickr1024** | 23.66 / 0.1360 | 25.41 / 0.1476 | 23.79 / **0.1348** | **−8.7%** | **−0.9%** |
+
 Across all four international benchmarks, **EPA-1D achieves the lowest stereo disparity MAE** (−8.7% to −15.9% relative to the teacher), because constraining cross-view attention to 1D horizontal scanlines preserves geometric phase coherence and suppresses retinal rivalry.
 
-
 ### 4. Exhaustive 157-Pair Canonical Benchmark (DyT-Edge-INR Pareto Soup, 104,435 params)
-
 
 | Dataset | Pairs | Bicubic Y-PSNR | DyT-Edge-INR Soup | Gain | Win Rate |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -372,305 +247,171 @@ Across all four international benchmarks, **EPA-1D achieves the lowest stereo di
 | KITTI 2015 (full split) | 20 | 27.11 dB | **27.77 dB** | +0.66 dB | 100.0% (20/20) |
 | Flickr1024 (full split) | 112 | 23.36 dB | **23.63 dB** | +0.27 dB | 98.2% (110/112) |
 | **Weighted Average** | **157** | **24.41 dB** | **24.78 dB** | **+0.37 dB** | **98.7% (155/157)** |
-### 5. Quality–Latency Pareto Trade-off & Correlation Analysis
 
+### 5. Quality–Latency Pareto Trade-off & Correlation Analysis
 ![Quality-Latency Pareto and Correlation Matrix](docs/assets/quality_latency_pareto_and_correlation.png)
 
-
 ---
-
 
 ## Hardware Truth & Deployment Architecture
 
-
 ### Critical Platform Reality: Meta Horizon OS SELinux Sandbox
-
 - **Qualcomm Hexagon NPU:** Our model compiles and executes natively with **1,495/1,495 ops on Hexagon NPU** (`358.64 ms` full-frame INT8, `4.20 ms` foveated tile) on Snapdragon silicon (verified via Qualcomm AI Hub on SM8550 / Hexagon V73).
-
 - **Retail Quest 3S SELinux lockout:** Meta Horizon OS blocks third-party (untrusted) APKs from opening `/dev/fastrpc-*` and `/dev/qdsp-*`. Therefore, on retail consumer headsets, **third-party commercial deployment must run on the Qualcomm Adreno 740 GPU via Vulkan Compute / Unity 6 Sentis compute shaders**.
-
 - The QNN export pipeline (`deployment/qnn_export/`, `deployment/android/qnn_native_bridge.cpp`, `weights/qnn_npu/`) is provided for Qualcomm reference hardware, OEM integrations, and future Horizon OS NPU access.
 
-
 ### End-to-End Glass-to-Glass Latency Profile
-
 ![Glass-to-Glass Latency Pipeline](docs/assets/glass_to_glass_latency_pipeline.png)
 
-
 ---
-
 
 ## Qualitative Visual Comparisons
 
-
 ### Middlebury `cloth2` ($\times 4$ Super-Resolution)
-
 ![Middlebury cloth2 Visual Comparison](docs/assets/visual_comparison_middlebury_cloth2.png)
 
-
 ### Meta Quest 3S Passthrough Phase 7 (`indoor_portal_awards`, Held-Out Test)
-
 ![Quest 3S Phase 7 Awards Plaque Visual Comparison](docs/assets/visual_comparison_quest3s_phase7_awards.png)
-
 
 An interactive HTML gallery template is also available at [`docs/assets/visual_comparison_gallery.html`](docs/assets/visual_comparison_gallery.html).
 
-
 ---
-
 
 ## Repository Structure
 
-
 ```text
-
 .
-
 ├── src/
-
 │   ├── edge_stereoinr/
-
 │   │   ├── phase1_reproduce/          # Baseline reproduction hooks & evaluator interfaces
-
 │   │   ├── phase2_edge_inr/
-
 │   │   │   ├── attention/             # Color-invariant norm, occlusion-gated DGASU (odgasu.py)
-
 │   │   │   ├── backbones/             # Core models: ScaleLiberatedStereoINR, RepDyT, DyT-Edge-INR,
-
 │   │   │   │                          #   QuestStereoINR, OG-WindowedSCAM, Stereo-FSRCNN/ESPCN
-
 │   │   │   ├── compositor/            # Async residual compositor
-
 │   │   │   ├── coordinate/            # Foveated patch continuous INR
-
 │   │   │   ├── distillation/          # Stereo distiller & student wrappers
-
 │   │   │   ├── foveation/             # Smart text fovea, vergence estimator, rolling shutter warper
-
 │   │   │   ├── inference/             # Tiled, foveated, dynamic fovea & asymmetric eye streamers
-
 │   │   │   ├── losses/                # Cyclopean binocular loss & texture stroke loss
-
 │   │   │   └── temporal/              # Few-frame burst temporal INR & aligner
-
 │   │   ├── phase3_deployment/         # Adreno roofline profiler, OpenXR C++ harness, HLSL/C# Sentis
-
 │   │   └── utils/
-
 │   └── train_scale_liberated_distill_quest3s.py  # Distillation training entrypoint
-
 ├── configs/
-
 │   └── quest3s_production_config.yaml # Quest 3S optical/thermo/model production configuration
-
 ├── datasets/
-
 │   ├── README.md                      # Dataset catalog & structure specification
-
 │   └── StereoSR/test/                 # Middlebury, KITTI 2012/2015, Flickr1024 evaluation sets
-
 ├── deployment/
-
 │   ├── android/                       # Native OpenXR / QNN C++ bridge & CMakeLists.txt
-
 │   ├── kaggle_dual_t4_training/       # Dual Tesla T4 DDP training notebooks & generators
-
 │   ├── qnn_export/                    # ONNX → QNN DLC export & INT8 calibration pipeline
-
 │   ├── unity_sentis/                  # Unity 6 Sentis streamers, Hann shaders, UPM tarball
-
 │   └── vulkan/                        # Catmull-Rom sub-pixel compute shader & DyT LUT generator
-
 ├── docs/
-
 │   └── assets/                        # Architecture diagrams, benchmark charts & visual panels
-
 ├── logs/
-
 │   ├── benchmarks/                    # 19 JSON telemetry logs (157-pair, Middlebury, rivalry, etc.)
-
 │   └── kaggle_v12_complete/           # Dual T4 training log & hardware profile summary
-
 ├── scripts/
-
 │   ├── benchmarking/                  # Full reliability audit (37/37 checks) & verification suites
-
 │   ├── benchmarks/                    # Model benchmarks (157-pair, FLOPs, disparity, QNN, OCR, etc.)
-
 │   ├── dataset_tools/                 # Trajectory harvesting, curation & burst SR synthesis
-
 │   ├── deployment/                    # ONNX & Sentis export scripts
-
 │   ├── training/                      # Multi-scene distillation & continual adaptation scripts
-
 │   ├── visualization/                 # Diagram, chart & visual comparison generators
-
 │   └── run_training.py / run_benchmark.py / run_export.py
-
 ├── tests/                             # Portable unit & adversarial verification test suite
-
 ├── weights/
-
 │   ├── checkpoints/                   # Trained checkpoints & ONNX exports (including 4.47M model)
-
 │   ├── kaggle_dual_t4/                # Pareto Soup & continuous INR checkpoints/ONNX
-
 │   ├── onnx/                          # FP32 & FP16 export graphs
-
 │   ├── qnn/                           # QNN config & compile script
-
 │   └── qnn_npu/                      # Static ONNX, INT8 ONNX & compiled Hexagon DLC binary
-
 ├── LICENSE                            # Apache License 2.0
-
 └── README.md
-
 ```
 
-
 ---
-
 
 ## Quickstart & Reproducibility
 
-
 ### 1. Environment Setup
-
 ```bash
-
 # Tested with Python 3.11+, PyTorch 2.x, ONNX Runtime, NumPy, Pillow, OpenCV
-
 pip install torch torchvision numpy pillow opencv-python matplotlib pytest onnx onnxruntime einops
-
 ```
-
 
 ### 2. Run Verification & Unit Tests
-
 ```bash
-
 # Run portable test suite (model parity, DyT Lipschitz bounds, epipolar isolation, etc.)
-
 pytest tests/ -v
-
 ```
-
 
 ### 3. Instantiate & Verify Model Parameter Budget / Deploy Parity
-
 ```python
-
 import sys; sys.path.insert(0, "src")
-
 from edge_stereoinr.phase2_edge_inr.backbones.stereoinr_scale_liberated import (
-
     ScaleLiberatedStereoINR,
-
 )
 
-
 model = ScaleLiberatedStereoINR(embed_dim=144, num_blocks=8, res_scale=0.2).eval()
-
 print("Train params:", sum(p.numel() for p in model.parameters()))      # 4,799,956
-
 model.switch_to_deploy()
-
 print("Deploy params:", sum(p.numel() for p in model.parameters()))     # 4,468,180
-
 ```
-
 
 ### 4. Run Reliability Audit & Benchmarks
-
 ```bash
-
 # Full 37-check system audit (weights, ONNX, QNN, trajectories, parity)
-
 python scripts/benchmarking/full_reliability_audit.py
 
-
 # Run middlebury & multi-dataset empirical comparison
-
 python scripts/benchmarks/benchmark_empirical_head_to_head_middlebury.py
-
 ```
-
 
 ### 5. Export to ONNX / Unity Sentis / Qualcomm QNN
-
 ```bash
-
 # Export ONNX / FP16 for Unity 6 Sentis on Adreno 740 GPU
-
 python scripts/deployment/export_quest_stereoinr_to_onnx.py
 
-
 # Export static QNN-compatible ONNX and compile DLC (requires Qualcomm QNN SDK v2.18+)
-
 python deployment/qnn_export/export_qnn_compatible_onnx.py
-
 python deployment/qnn_export/prepare_qnn_calibration_data.py
-
 ```
 
-
 ### 6. Baseline Reference Repositories (Optional)
-
 To reproduce comparisons against official baselines (HAT, NAFNet/NAFRSSR, PASSRNet/iPASSR), clone the upstream repositories into an `external/` directory:
-
 - HAT: `https://github.com/XPixelGroup/HAT`
-
 - NAFNet / NAFRSSR: `https://github.com/megvii-research/NAFNet`, `https://github.com/fqnchina/NAFRSSR`
-
 - PASSRNet / iPASSR: `https://github.com/LongguangWang/PASSRNet`, `https://github.com/YingqianWang/iPASSR`
 
-
 ---
-
 
 ## Limitations & Candid Discussion
 
-
 1. **Monocular PSNR Gap:** Our 4.47M student lags 2.58 dB behind the 43.8M teacher and exceeds Bicubic by a modest +0.56 dB on the 15-scene crop benchmark. Extended training (200k+ iterations), multi-scale distillation, and stronger frequency-domain supervision are required to close the texture deficit.
-
 2. **Full-Frame vs. Foveated Latency:** Full-frame NPU inference is 358.64 ms (INT8) / 513.89 ms (FP32), well above the 11.11 ms budget. Meeting real-time 90 Hz VR latency currently relies on foveated tiling (`256×256` patch at 4.20 ms) rather than full-frame processing.
-
 3. **Fixed Foveation Hardware Constraint:** The Meta Quest 3S has no eye-tracking cameras; foveation must be anchored at the optical center unless paired with future hardware or gaze-estimation modules.
-
 4. **Platform Sandbox Constraints:** Although the QNN DLC binary achieves 100% native Hexagon NPU placement, retail Meta Horizon OS blocks third-party FastRPC access, requiring Adreno 740 GPU execution (Unity Sentis / Vulkan) for retail APKs.
-
 5. **Evaluation Granularity:** Crop benchmarks evaluate representative regions; full-frame clinical user studies (SSQ simulator sickness, binocular comfort) remain essential future work.
-
 6. **Variant Distinction:** Two closely related model families are tracked in the repo — the **4.47M Scale-Liberated StereoINR** (primary benchmark) and the **104K GMEM-resident DyT-Edge-INR / Pareto Soup** (full 157-pair benchmark). Both architectures share the same epipolar 1D attention + DyT + continuous scale design philosophy, with distinct parameter/latency budgets.
-
 
 ---
 
-
 ## Citation & License
-
 
 If you build on this work, please also cite the foundational **StereoINR** paper and related works:
 
-
 ```bibtex
-
 @inproceedings{liu2025stereoinr,
-
   title     = {Cross-View Geometry Consistent Stereo Super Resolution with Implicit Neural Representation},
-
   author    = {Liu, Yi and Liu, Xinyi and others},
-
   booktitle = {Proceedings of the ACM International Conference on Multimedia (ACM MM)},
-
   year      = {2025},
-
   note      = {arXiv:2505.05509}
-
 }
-
 ```
-
 
 This project is licensed under the **Apache License 2.0** — see [`LICENSE`](LICENSE) for details.
