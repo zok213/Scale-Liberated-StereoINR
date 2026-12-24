@@ -264,7 +264,7 @@ def generate_html_viewer(scene_results, out_dir):
     </main>
 
     <footer class="text-center py-3 text-secondary border-top border-secondary">
-        <small>Active Stereo RL Project 2026 | Qualcomm Hexagon NPU & Dual Tesla T4 Hardware Profiling</small>
+        <small>Scale-Liberated StereoINR | Qualcomm Hexagon NPU & Dual Tesla T4</small>
     </footer>
 </body>
 </html>

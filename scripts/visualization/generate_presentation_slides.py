@@ -62,7 +62,7 @@ def add_header(ax, slide_num, part_title, main_title, subtitle=""):
 
 def add_footer(ax):
     ax.plot([0.05, 0.95], [0.05, 0.05], color=PANEL_BORDER, lw=1.0)
-    ax.text(0.05, 0.03, "Active Stereo RL Research Group | Meta Quest 3S & Qualcomm Hexagon NPU",
+    ax.text(0.05, 0.03, "Scale-Liberated StereoINR | Meta Quest 3S & Qualcomm Hexagon NPU",
             fontsize=8.5, color=TEXT_MUTED, family='sans-serif', va='bottom')
     ax.text(0.95, 0.03, "Báo Cáo Nghiên Cứu & Bảo Vệ Luận Án 2026",
             fontsize=8.5, color=TEXT_MUTED, family='sans-serif', va='bottom', ha='right')
@@ -139,7 +139,7 @@ def make_slide_2():
     
     steps = [
         ("1. Nguồn Video Gốc Kính VR:",
-         "Trích xuất từ camera Passthrough của kính Meta Quest 3S\n(WhatsApp Video, dài 147.96s, 8,876 khung hình, 60 FPS)."),
+         "Passthrough stereo capture (8 phases, 854x480)."),
         ("2. Cơ Chế Tách Luồng 2 Mắt (SBS):",
          "Kính xuất Side-by-Side. Script tự động crop bỏ rìa thấu kính Fresnel,\ntách đôi theo trục dọc thành luồng Trái (I_L) và Phải (I_R)\nđã được đồng bộ hóa thời gian tuyệt đối (t_L = t_R, B = 64mm)."),
         ("3. Bản Chất Của Ground Truth (GT):",
