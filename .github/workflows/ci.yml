@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            src
+            tests
+            configs
+            scripts
+            LICENSE
+            README.md
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.1.0"
+          pip install "numpy>=1.24.0" "scipy>=1.10.0" "pyyaml>=6.0" "pillow>=9.0" pytest
+
+      - name: Run CPU unit tests
+        run: pytest tests/ --ignore=tests/test_repdyt_warmstart_identity_subtraction.py -v

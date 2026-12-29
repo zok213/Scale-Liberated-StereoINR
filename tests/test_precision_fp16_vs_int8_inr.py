@@ -46,6 +46,7 @@ def test_precision_tradeoffs():
         model_fp32.load_state_dict(state, strict=True)
         print("[*] Successfully loaded trained weights from Pareto Soup checkpoint.")
     else:
+        state = model_fp32.state_dict()
         print("[!] Warning: Trained checkpoint not found, using initialized weights.")
 
     with torch.no_grad():
